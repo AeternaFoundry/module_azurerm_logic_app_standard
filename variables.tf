@@ -18,8 +18,8 @@ Optional:
     - public_network_access
     - scm_publish_basic_authentication_enabled
     - storage_account_access_key
-    - storage_account_access_key_key_vault_id (alternative to storage_account_access_key - read from Key Vault instead)
-    - storage_account_access_key_key_vault_secret_name (alternative to storage_account_access_key - read from Key Vault instead)
+    - storage_account_access_key_key_vault_id (with storage_account_access_key_key_vault_secret_name, reads storage_account_access_key from Key Vault instead)
+    - storage_account_access_key_key_vault_secret_name (with storage_account_access_key_key_vault_id, reads storage_account_access_key from Key Vault instead)
     - storage_account_name
     - storage_account_share_name
     - storage_key_vault_secret_id
@@ -84,6 +84,11 @@ Optional:
         - use_32_bit_worker_process (optional)
         - vnet_route_all_enabled (optional)
         - websockets_enabled (optional)
+    - timeouts (block):
+        - create (optional)
+        - delete (optional)
+        - read (optional)
+        - update (optional)
 EOT
 
   type = map(object({
@@ -176,6 +181,293 @@ EOT
       vnet_route_all_enabled            = optional(bool)
       websockets_enabled                = optional(bool)
     }))
+    timeouts = optional(object({
+      create = optional(string)
+      delete = optional(string)
+      read   = optional(string)
+      update = optional(string)
+    }))
   }))
+  validation {
+    condition = alltrue([
+      for k, v in var.logic_app_standards : (
+        can(regex("^[0-9a-zA-Z-]{1,60}$", v.name))
+      )
+    ])
+    error_message = "[from validate.LogicAppStandardName: must match ^[0-9a-zA-Z-]{1,60}$]"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.logic_app_standards : (
+        length(v.resource_group_name) <= 90
+      )
+    ])
+    error_message = "[from resourcegroups.ValidateName: invalid when len(value) > 90]"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.logic_app_standards : (
+        !endswith(v.resource_group_name, ".")
+      )
+    ])
+    error_message = "[from resourcegroups.ValidateName: must not end with \".\"]"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.logic_app_standards : (
+        length(v.resource_group_name) != 0
+      )
+    ])
+    error_message = "[from resourcegroups.ValidateName: invalid when len(value) == 0]"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.logic_app_standards : (
+        can(regex("^[-\\w._()]+$", v.resource_group_name))
+      )
+    ])
+    error_message = "[from resourcegroups.ValidateName: must match ^[-\\w._()]+$]"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.logic_app_standards : (
+        v.client_certificate_mode == null || (contains(["Optional", "OptionalInteractiveUser", "Required"], v.client_certificate_mode))
+      )
+    ])
+    error_message = "must be one of: Optional, OptionalInteractiveUser, Required"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.logic_app_standards : (
+        v.identity == null || (contains(["UserAssigned", "SystemAssigned", "SystemAssigned, UserAssigned"], v.identity.type))
+      )
+    ])
+    error_message = "must be one of: UserAssigned, SystemAssigned, SystemAssigned, UserAssigned"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.logic_app_standards : (
+        v.site_config == null || (v.site_config.ftps_state == null || (contains(["AllAllowed", "Disabled", "FtpsOnly"], v.site_config.ftps_state)))
+      )
+    ])
+    error_message = "must be one of: AllAllowed, Disabled, FtpsOnly"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.logic_app_standards : (
+        v.site_config == null || (v.site_config.ip_restriction == null || alltrue([for item in v.site_config.ip_restriction : (item.service_tag == null || (length(item.service_tag) > 0))]))
+      )
+    ])
+    error_message = "must not be empty"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.logic_app_standards : (
+        v.site_config == null || (v.site_config.ip_restriction == null || alltrue([for item in v.site_config.ip_restriction : (item.name == null || (length(item.name) > 0))]))
+      )
+    ])
+    error_message = "must not be empty"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.logic_app_standards : (
+        v.site_config == null || (v.site_config.ip_restriction == null || alltrue([for item in v.site_config.ip_restriction : (item.priority == null || (item.priority >= 1 && item.priority <= 2147483647))]))
+      )
+    ])
+    error_message = "must be between 1 and 2147483647"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.logic_app_standards : (
+        v.site_config == null || (v.site_config.ip_restriction == null || alltrue([for item in v.site_config.ip_restriction : (item.action == null || (contains(["Allow", "Deny"], item.action)))]))
+      )
+    ])
+    error_message = "must be one of: Allow, Deny"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.logic_app_standards : (
+        v.site_config == null || (v.site_config.ip_restriction == null || alltrue([for item in v.site_config.ip_restriction : (item.headers == null || alltrue([for item in item.headers : (item.x_azure_fdid == null || (alltrue([for x in item.x_azure_fdid : can(regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$", x))])))]))]))
+      )
+    ])
+    error_message = "must be a valid UUID"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.logic_app_standards : (
+        v.site_config == null || (v.site_config.ip_restriction == null || alltrue([for item in v.site_config.ip_restriction : (item.headers == null || alltrue([for item in item.headers : (item.x_fd_health_probe == null || (alltrue([for x in item.x_fd_health_probe : contains(["1"], x)])))]))]))
+      )
+    ])
+    error_message = "must be one of: 1"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.logic_app_standards : (
+        v.site_config == null || (v.site_config.ip_restriction == null || alltrue([for item in v.site_config.ip_restriction : (item.description == null || (length(item.description) > 0))]))
+      )
+    ])
+    error_message = "must not be empty"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.logic_app_standards : (
+        v.site_config == null || (v.site_config.min_tls_version == null || (contains(["1.2", "1.3"], v.site_config.min_tls_version)))
+      )
+    ])
+    error_message = "must be one of: 1.2, 1.3"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.logic_app_standards : (
+        v.site_config == null || (v.site_config.pre_warmed_instance_count == null || (v.site_config.pre_warmed_instance_count >= 0 && v.site_config.pre_warmed_instance_count <= 20))
+      )
+    ])
+    error_message = "must be between 0 and 20"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.logic_app_standards : (
+        v.site_config == null || (v.site_config.scm_ip_restriction == null || alltrue([for item in v.site_config.scm_ip_restriction : (item.service_tag == null || (length(item.service_tag) > 0))]))
+      )
+    ])
+    error_message = "must not be empty"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.logic_app_standards : (
+        v.site_config == null || (v.site_config.scm_ip_restriction == null || alltrue([for item in v.site_config.scm_ip_restriction : (item.name == null || (length(item.name) > 0))]))
+      )
+    ])
+    error_message = "must not be empty"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.logic_app_standards : (
+        v.site_config == null || (v.site_config.scm_ip_restriction == null || alltrue([for item in v.site_config.scm_ip_restriction : (item.priority == null || (item.priority >= 1 && item.priority <= 2147483647))]))
+      )
+    ])
+    error_message = "must be between 1 and 2147483647"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.logic_app_standards : (
+        v.site_config == null || (v.site_config.scm_ip_restriction == null || alltrue([for item in v.site_config.scm_ip_restriction : (item.action == null || (contains(["Allow", "Deny"], item.action)))]))
+      )
+    ])
+    error_message = "must be one of: Allow, Deny"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.logic_app_standards : (
+        v.site_config == null || (v.site_config.scm_ip_restriction == null || alltrue([for item in v.site_config.scm_ip_restriction : (item.headers == null || alltrue([for item in item.headers : (item.x_azure_fdid == null || (alltrue([for x in item.x_azure_fdid : can(regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$", x))])))]))]))
+      )
+    ])
+    error_message = "must be a valid UUID"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.logic_app_standards : (
+        v.site_config == null || (v.site_config.scm_ip_restriction == null || alltrue([for item in v.site_config.scm_ip_restriction : (item.headers == null || alltrue([for item in item.headers : (item.x_fd_health_probe == null || (alltrue([for x in item.x_fd_health_probe : contains(["1"], x)])))]))]))
+      )
+    ])
+    error_message = "must be one of: 1"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.logic_app_standards : (
+        v.site_config == null || (v.site_config.scm_ip_restriction == null || alltrue([for item in v.site_config.scm_ip_restriction : (item.description == null || (length(item.description) > 0))]))
+      )
+    ])
+    error_message = "must not be empty"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.logic_app_standards : (
+        v.site_config == null || (v.site_config.scm_ip_restriction_default_action == null || (contains(["Allow", "Deny"], v.site_config.scm_ip_restriction_default_action)))
+      )
+    ])
+    error_message = "must be one of: Allow, Deny"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.logic_app_standards : (
+        v.site_config == null || (v.site_config.scm_min_tls_version == null || (contains(["1.2", "1.3"], v.site_config.scm_min_tls_version)))
+      )
+    ])
+    error_message = "must be one of: 1.2, 1.3"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.logic_app_standards : (
+        v.site_config == null || (v.site_config.scm_type == null || (contains(["BitbucketGit", "BitbucketHg", "CodePlexGit", "CodePlexHg", "Dropbox", "ExternalGit", "ExternalHg", "GitHub", "LocalGit", "None", "OneDrive", "Tfs", "VSO", "VSTSRM"], v.site_config.scm_type)))
+      )
+    ])
+    error_message = "must be one of: BitbucketGit, BitbucketHg, CodePlexGit, CodePlexHg, Dropbox, ExternalGit, ExternalHg, GitHub, LocalGit, None, OneDrive, Tfs, VSO, VSTSRM"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.logic_app_standards : (
+        v.site_config == null || (v.site_config.elastic_instance_minimum == null || (v.site_config.elastic_instance_minimum >= 0 && v.site_config.elastic_instance_minimum <= 20))
+      )
+    ])
+    error_message = "must be between 0 and 20"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.logic_app_standards : (
+        v.site_config == null || (v.site_config.app_scale_limit == null || (v.site_config.app_scale_limit >= 0))
+      )
+    ])
+    error_message = "must be at least 0"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.logic_app_standards : (
+        v.site_config == null || (v.site_config.dotnet_framework_version == null || (contains(["v4.0", "v5.0", "v6.0", "v8.0", "v10.0"], v.site_config.dotnet_framework_version)))
+      )
+    ])
+    error_message = "must be one of: v4.0, v5.0, v6.0, v8.0, v10.0"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.logic_app_standards : (
+        v.site_config == null || (v.site_config.ip_restriction_default_action == null || (contains(["Allow", "Deny"], v.site_config.ip_restriction_default_action)))
+      )
+    ])
+    error_message = "must be one of: Allow, Deny"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.logic_app_standards : (
+        v.connection_string == null || alltrue([for item in v.connection_string : (contains(["ApiHub", "Custom", "DocDb", "EventHub", "MySql", "NotificationHub", "PostgreSQL", "RedisCache", "SQLAzure", "SQLServer", "ServiceBus"], item.type))])
+      )
+    ])
+    error_message = "must be one of: ApiHub, Custom, DocDb, EventHub, MySql, NotificationHub, PostgreSQL, RedisCache, SQLAzure, SQLServer, ServiceBus"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.logic_app_standards : (
+        v.storage_account_name == null || (can(regex("\\A([a-z0-9]{3,24})\\z", v.storage_account_name)))
+      )
+    ])
+    error_message = "can only consist of lowercase letters and numbers, and must be between 3 and 24 characters long"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.logic_app_standards : (
+        v.public_network_access == null || (contains(["Enabled", "Disabled"], v.public_network_access))
+      )
+    ])
+    error_message = "must be one of: Enabled, Disabled"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.logic_app_standards : (
+        v.tags == null || (length(v.tags) <= 50)
+      )
+    ])
+    error_message = "[from tags.Validate: invalid when len(value) > 50]"
+  }
+  # Note: 25 additional provider-side validators are enforced at apply time but not mirrored as validation{} blocks here (bespoke or non-mechanically-translatable).
 }
 

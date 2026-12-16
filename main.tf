@@ -10,24 +10,24 @@ resource "azurerm_logic_app_standard" "logic_app_standards" {
   location                                 = each.value.location
   name                                     = each.value.name
   resource_group_name                      = each.value.resource_group_name
-  version                                  = each.value.version
-  use_extension_bundle                     = each.value.use_extension_bundle
-  tags                                     = each.value.tags
-  storage_key_vault_secret_id              = each.value.storage_key_vault_secret_id
-  storage_account_share_name               = each.value.storage_account_share_name
-  storage_account_name                     = each.value.storage_account_name
-  storage_account_access_key               = each.value.storage_account_access_key != null ? each.value.storage_account_access_key : try(data.azurerm_key_vault_secret.storage_account_access_key[each.key].value, null)
-  scm_publish_basic_authentication_enabled = each.value.scm_publish_basic_authentication_enabled
-  key_vault_reference_identity_id          = each.value.key_vault_reference_identity_id
-  virtual_network_subnet_id                = each.value.virtual_network_subnet_id
-  https_only                               = each.value.https_only
-  ftp_publish_basic_authentication_enabled = each.value.ftp_publish_basic_authentication_enabled
-  enabled                                  = each.value.enabled
-  client_certificate_mode                  = each.value.client_certificate_mode
-  client_affinity_enabled                  = each.value.client_affinity_enabled
-  bundle_version                           = each.value.bundle_version
   app_settings                             = each.value.app_settings
+  bundle_version                           = each.value.bundle_version
+  client_affinity_enabled                  = each.value.client_affinity_enabled
+  client_certificate_mode                  = each.value.client_certificate_mode
+  enabled                                  = each.value.enabled
+  ftp_publish_basic_authentication_enabled = each.value.ftp_publish_basic_authentication_enabled
+  https_only                               = each.value.https_only
+  key_vault_reference_identity_id          = each.value.key_vault_reference_identity_id
   public_network_access                    = each.value.public_network_access
+  scm_publish_basic_authentication_enabled = each.value.scm_publish_basic_authentication_enabled
+  storage_account_access_key               = each.value.storage_account_access_key != null ? each.value.storage_account_access_key : try(data.azurerm_key_vault_secret.storage_account_access_key[each.key].value, null)
+  storage_account_name                     = each.value.storage_account_name
+  storage_account_share_name               = each.value.storage_account_share_name
+  storage_key_vault_secret_id              = each.value.storage_key_vault_secret_id
+  tags                                     = each.value.tags
+  use_extension_bundle                     = each.value.use_extension_bundle
+  version                                  = each.value.version
+  virtual_network_subnet_id                = each.value.virtual_network_subnet_id
   vnet_content_share_enabled               = each.value.vnet_content_share_enabled
 
   dynamic "connection_string" {

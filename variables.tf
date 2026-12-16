@@ -96,26 +96,26 @@ EOT
     location                                         = string
     name                                             = string
     resource_group_name                              = string
-    version                                          = optional(string)
-    use_extension_bundle                             = optional(bool)
-    tags                                             = optional(map(string))
-    storage_key_vault_secret_id                      = optional(string)
-    storage_account_share_name                       = optional(string)
-    storage_account_name                             = optional(string)
+    app_settings                                     = optional(map(string))
+    bundle_version                                   = optional(string)
+    client_affinity_enabled                          = optional(bool)
+    client_certificate_mode                          = optional(string)
+    enabled                                          = optional(bool)
+    ftp_publish_basic_authentication_enabled         = optional(bool)
+    https_only                                       = optional(bool)
+    key_vault_reference_identity_id                  = optional(string)
+    public_network_access                            = optional(string)
+    scm_publish_basic_authentication_enabled         = optional(bool)
     storage_account_access_key                       = optional(string)
     storage_account_access_key_key_vault_id          = optional(string)
     storage_account_access_key_key_vault_secret_name = optional(string)
-    scm_publish_basic_authentication_enabled         = optional(bool)
-    key_vault_reference_identity_id                  = optional(string)
+    storage_account_name                             = optional(string)
+    storage_account_share_name                       = optional(string)
+    storage_key_vault_secret_id                      = optional(string)
+    tags                                             = optional(map(string))
+    use_extension_bundle                             = optional(bool)
+    version                                          = optional(string)
     virtual_network_subnet_id                        = optional(string)
-    https_only                                       = optional(bool)
-    ftp_publish_basic_authentication_enabled         = optional(bool)
-    enabled                                          = optional(bool)
-    client_certificate_mode                          = optional(string)
-    client_affinity_enabled                          = optional(bool)
-    bundle_version                                   = optional(string)
-    app_settings                                     = optional(map(string))
-    public_network_access                            = optional(string)
     vnet_content_share_enabled                       = optional(bool)
     connection_string = optional(list(object({
       name  = string
@@ -191,6 +191,14 @@ EOT
   validation {
     condition = alltrue([
       for k, v in var.logic_app_standards : (
+        (v.storage_account_access_key_key_vault_id == null) == (v.storage_account_access_key_key_vault_secret_name == null)
+      )
+    ])
+    error_message = "must set both storage_account_access_key_key_vault_id and storage_account_access_key_key_vault_secret_name, or neither"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.logic_app_standards : (
         can(regex("^[0-9a-zA-Z-]{1,60}$", v.name))
       )
     ])
@@ -231,10 +239,26 @@ EOT
   validation {
     condition = alltrue([
       for k, v in var.logic_app_standards : (
+        length(trimspace(v.location)) > 0
+      )
+    ])
+    error_message = "must not be empty"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.logic_app_standards : (
+        can(regex("^(/[^/]+/[^/]+)+$", v.app_service_plan_id))
+      )
+    ])
+    error_message = "must be a valid Azure resource ID"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.logic_app_standards : (
         v.client_certificate_mode == null || (contains(["Optional", "OptionalInteractiveUser", "Required"], v.client_certificate_mode))
       )
     ])
-    error_message = "must be one of: Optional, OptionalInteractiveUser, Required"
+    error_message = "must be one of: \"Optional\", \"OptionalInteractiveUser\", \"Required\""
   }
   validation {
     condition = alltrue([
@@ -242,7 +266,15 @@ EOT
         v.identity == null || (contains(["UserAssigned", "SystemAssigned", "SystemAssigned, UserAssigned"], v.identity.type))
       )
     ])
-    error_message = "must be one of: UserAssigned, SystemAssigned, SystemAssigned, UserAssigned"
+    error_message = "must be one of: \"UserAssigned\", \"SystemAssigned\", \"SystemAssigned, UserAssigned\""
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.logic_app_standards : (
+        v.identity == null || (v.identity.identity_ids == null || (alltrue([for x in v.identity.identity_ids : can(regex("^(/[^/]+/[^/]+)+$", x))])))
+      )
+    ])
+    error_message = "must be a valid Azure resource ID"
   }
   validation {
     condition = alltrue([
@@ -250,7 +282,7 @@ EOT
         v.site_config == null || (v.site_config.ftps_state == null || (contains(["AllAllowed", "Disabled", "FtpsOnly"], v.site_config.ftps_state)))
       )
     ])
-    error_message = "must be one of: AllAllowed, Disabled, FtpsOnly"
+    error_message = "must be one of: \"AllAllowed\", \"Disabled\", \"FtpsOnly\""
   }
   validation {
     condition = alltrue([
@@ -259,6 +291,14 @@ EOT
       )
     ])
     error_message = "must not be empty"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.logic_app_standards : (
+        v.site_config == null || (v.site_config.ip_restriction == null || alltrue([for item in v.site_config.ip_restriction : (item.virtual_network_subnet_id == null || (can(regex("^(/[^/]+/[^/]+)+$", item.virtual_network_subnet_id))))]))
+      )
+    ])
+    error_message = "must be a valid Azure resource ID"
   }
   validation {
     condition = alltrue([
@@ -282,7 +322,7 @@ EOT
         v.site_config == null || (v.site_config.ip_restriction == null || alltrue([for item in v.site_config.ip_restriction : (item.action == null || (contains(["Allow", "Deny"], item.action)))]))
       )
     ])
-    error_message = "must be one of: Allow, Deny"
+    error_message = "must be one of: \"Allow\", \"Deny\""
   }
   validation {
     condition = alltrue([
@@ -298,7 +338,7 @@ EOT
         v.site_config == null || (v.site_config.ip_restriction == null || alltrue([for item in v.site_config.ip_restriction : (item.headers == null || alltrue([for item in item.headers : (item.x_fd_health_probe == null || (alltrue([for x in item.x_fd_health_probe : contains(["1"], x)])))]))]))
       )
     ])
-    error_message = "must be one of: 1"
+    error_message = "must be one of: \"1\""
   }
   validation {
     condition = alltrue([
@@ -314,7 +354,7 @@ EOT
         v.site_config == null || (v.site_config.min_tls_version == null || (contains(["1.2", "1.3"], v.site_config.min_tls_version)))
       )
     ])
-    error_message = "must be one of: 1.2, 1.3"
+    error_message = "must be one of: \"1.2\", \"1.3\""
   }
   validation {
     condition = alltrue([
@@ -331,6 +371,14 @@ EOT
       )
     ])
     error_message = "must not be empty"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.logic_app_standards : (
+        v.site_config == null || (v.site_config.scm_ip_restriction == null || alltrue([for item in v.site_config.scm_ip_restriction : (item.virtual_network_subnet_id == null || (can(regex("^(/[^/]+/[^/]+)+$", item.virtual_network_subnet_id))))]))
+      )
+    ])
+    error_message = "must be a valid Azure resource ID"
   }
   validation {
     condition = alltrue([
@@ -354,7 +402,7 @@ EOT
         v.site_config == null || (v.site_config.scm_ip_restriction == null || alltrue([for item in v.site_config.scm_ip_restriction : (item.action == null || (contains(["Allow", "Deny"], item.action)))]))
       )
     ])
-    error_message = "must be one of: Allow, Deny"
+    error_message = "must be one of: \"Allow\", \"Deny\""
   }
   validation {
     condition = alltrue([
@@ -370,7 +418,7 @@ EOT
         v.site_config == null || (v.site_config.scm_ip_restriction == null || alltrue([for item in v.site_config.scm_ip_restriction : (item.headers == null || alltrue([for item in item.headers : (item.x_fd_health_probe == null || (alltrue([for x in item.x_fd_health_probe : contains(["1"], x)])))]))]))
       )
     ])
-    error_message = "must be one of: 1"
+    error_message = "must be one of: \"1\""
   }
   validation {
     condition = alltrue([
@@ -386,7 +434,7 @@ EOT
         v.site_config == null || (v.site_config.scm_ip_restriction_default_action == null || (contains(["Allow", "Deny"], v.site_config.scm_ip_restriction_default_action)))
       )
     ])
-    error_message = "must be one of: Allow, Deny"
+    error_message = "must be one of: \"Allow\", \"Deny\""
   }
   validation {
     condition = alltrue([
@@ -394,7 +442,7 @@ EOT
         v.site_config == null || (v.site_config.scm_min_tls_version == null || (contains(["1.2", "1.3"], v.site_config.scm_min_tls_version)))
       )
     ])
-    error_message = "must be one of: 1.2, 1.3"
+    error_message = "must be one of: \"1.2\", \"1.3\""
   }
   validation {
     condition = alltrue([
@@ -402,7 +450,7 @@ EOT
         v.site_config == null || (v.site_config.scm_type == null || (contains(["BitbucketGit", "BitbucketHg", "CodePlexGit", "CodePlexHg", "Dropbox", "ExternalGit", "ExternalHg", "GitHub", "LocalGit", "None", "OneDrive", "Tfs", "VSO", "VSTSRM"], v.site_config.scm_type)))
       )
     ])
-    error_message = "must be one of: BitbucketGit, BitbucketHg, CodePlexGit, CodePlexHg, Dropbox, ExternalGit, ExternalHg, GitHub, LocalGit, None, OneDrive, Tfs, VSO, VSTSRM"
+    error_message = "must be one of: \"BitbucketGit\", \"BitbucketHg\", \"CodePlexGit\", \"CodePlexHg\", \"Dropbox\", \"ExternalGit\", \"ExternalHg\", \"GitHub\", \"LocalGit\", \"None\", \"OneDrive\", \"Tfs\", \"VSO\", \"VSTSRM\""
   }
   validation {
     condition = alltrue([
@@ -426,7 +474,7 @@ EOT
         v.site_config == null || (v.site_config.dotnet_framework_version == null || (contains(["v4.0", "v5.0", "v6.0", "v8.0", "v10.0"], v.site_config.dotnet_framework_version)))
       )
     ])
-    error_message = "must be one of: v4.0, v5.0, v6.0, v8.0, v10.0"
+    error_message = "must be one of: \"v4.0\", \"v5.0\", \"v6.0\", \"v8.0\", \"v10.0\""
   }
   validation {
     condition = alltrue([
@@ -434,7 +482,7 @@ EOT
         v.site_config == null || (v.site_config.ip_restriction_default_action == null || (contains(["Allow", "Deny"], v.site_config.ip_restriction_default_action)))
       )
     ])
-    error_message = "must be one of: Allow, Deny"
+    error_message = "must be one of: \"Allow\", \"Deny\""
   }
   validation {
     condition = alltrue([
@@ -442,7 +490,7 @@ EOT
         v.connection_string == null || alltrue([for item in v.connection_string : (contains(["ApiHub", "Custom", "DocDb", "EventHub", "MySql", "NotificationHub", "PostgreSQL", "RedisCache", "SQLAzure", "SQLServer", "ServiceBus"], item.type))])
       )
     ])
-    error_message = "must be one of: ApiHub, Custom, DocDb, EventHub, MySql, NotificationHub, PostgreSQL, RedisCache, SQLAzure, SQLServer, ServiceBus"
+    error_message = "must be one of: \"ApiHub\", \"Custom\", \"DocDb\", \"EventHub\", \"MySql\", \"NotificationHub\", \"PostgreSQL\", \"RedisCache\", \"SQLAzure\", \"SQLServer\", \"ServiceBus\""
   }
   validation {
     condition = alltrue([
@@ -455,10 +503,26 @@ EOT
   validation {
     condition = alltrue([
       for k, v in var.logic_app_standards : (
+        v.key_vault_reference_identity_id == null || (can(regex("^(/[^/]+/[^/]+)+$", v.key_vault_reference_identity_id)))
+      )
+    ])
+    error_message = "must be a valid Azure resource ID"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.logic_app_standards : (
         v.public_network_access == null || (contains(["Enabled", "Disabled"], v.public_network_access))
       )
     ])
-    error_message = "must be one of: Enabled, Disabled"
+    error_message = "must be one of: \"Enabled\", \"Disabled\""
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.logic_app_standards : (
+        v.virtual_network_subnet_id == null || (can(regex("^(/[^/]+/[^/]+)+$", v.virtual_network_subnet_id)))
+      )
+    ])
+    error_message = "must be a valid Azure resource ID"
   }
   validation {
     condition = alltrue([
@@ -468,6 +532,6 @@ EOT
     ])
     error_message = "[from tags.Validate: invalid when len(value) > 50]"
   }
-  # Note: 25 additional provider-side validators are enforced at apply time but not mirrored as validation{} blocks here (bespoke or non-mechanically-translatable).
+  # Note: 12 additional provider-side validators are enforced at apply time but not mirrored as validation{} blocks here (bespoke or non-mechanically-translatable).
 }
 
